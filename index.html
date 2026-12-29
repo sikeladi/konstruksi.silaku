@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1b3b6f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="SILAKU Konstruksi" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>SILAKU — PT. Media Konstruksi</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", Arial, sans-serif; }
+    html, body { width: 100%; height: 100dvh; overflow: hidden; background: #1b3b6f; }
+    iframe#appFrame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: #f1f5f9;
+    }
+    #installBanner {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    #installBanner.show { display: flex; }
+    .ib-card {
+      width: 100%;
+      max-width: 340px;
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 22px 20px 18px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.32);
+    }
+    .ib-logo {
+      width: 70px;
+      height: 70px;
+      border-radius: 16px;
+      margin: 0 auto 10px;
+      overflow: hidden;
+      border: 2px solid #cbd5e1;
+      background: #ffffff;
+    }
+    .ib-logo img { width: 100%; height: 100%; object-fit: contain; }
+    .ib-title { font-size: 18px; font-weight: 800; color: #1b3b6f; margin-bottom: 6px; }
+    .ib-desc { font-size: 13px; color: #334155; line-height: 1.45; margin-bottom: 16px; }
+    .ib-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ib-btn {
+      height: 40px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+    .ib-btn-yes { background: linear-gradient(180deg, #274f8f 0%, #1b3b6f 100%); color: #ffffff; }
+    .ib-btn-no { background: #e2e8f0; color: #334155; }
+  </style>
+</head>
+<body>
+  <!-- URL Web App Apps Script SILAKU Konstruksi (PT. Media Konstruksi) -->
+  <iframe id="appFrame" src="https://script.google.com/macros/s/AKfycbx1esIHJOT2kN0-lfAJ5ZEqtDhRxYFPunwbSCC8hrIiRdO11u4aGyAmUqqnvjdOEslX4A/exec" allow="camera; microphone; geolocation"></iframe>
+
+  <!-- NOTIFIKASI INSTALL PWA -->
+  <div id="installBanner">
+    <div class="ib-card">
+      <div class="ib-logo"><img src="./icon-192.png" alt="SILAKU" /></div>
+      <div class="ib-title">Install Aplikasi SILAKU?</div>
+      <div class="ib-desc">Tambahkan ikon <strong>SILAKU — PT. Media Konstruksi</strong> ke layar utama perangkat Anda agar bisa dibuka langsung seperti aplikasi native.</div>
+      <div class="ib-actions">
+        <button id="btnInstallNo" class="ib-btn ib-btn-no" type="button">Nanti</button>
+        <button id="btnInstallYes" class="ib-btn ib-btn-yes" type="button">Ya, Install</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+
+    var deferredPrompt = null;
+    var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    var authState = 'unknown';
+    var loginDashboardReady = false;
+    var installDismissed = false;
+
+    function hideInstallBanner() {
+      var el = document.getElementById('installBanner');
+      if (el) el.classList.remove('show');
+    }
+
+    function maybeShowInstallBanner() {
+      if (isStandalone || installDismissed) return;
+      if (!deferredPrompt) return;
+      // Hanya tampilkan popup install saat user membuka sistem di mode logout dan sudah masuk dashboard login
+      if (authState === 'logged_out' && loginDashboardReady) {
+        var el = document.getElementById('installBanner');
+        if (el) el.classList.add('show');
+      }
+    }
+
+    window.addEventListener('message', function (ev) {
+      var d = ev && ev.data;
+      if (!d || d.type !== 'SILAKU_AUTH_STATE') return;
+      authState = d.state || 'unknown';
+      if (authState === 'logged_in' || authState === 'restoring') {
+        loginDashboardReady = false;
+        hideInstallBanner();
+      } else if (authState === 'logged_out') {
+        if (d.initial) {
+          loginDashboardReady = true;
+          maybeShowInstallBanner();
+        } else {
+          hideInstallBanner();
+        }
+      }
+    });
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+      if (isStandalone) return;
+      e.preventDefault();
+      deferredPrompt = e;
+      maybeShowInstallBanner();
+    });
+
+    document.getElementById('btnInstallYes').addEventListener('click', function () {
+      installDismissed = true;
+      hideInstallBanner();
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.finally(function () { deferredPrompt = null; });
+    });
+
+    document.getElementById('btnInstallNo').addEventListener('click', function () {
+      installDismissed = true;
+      hideInstallBanner();
+    });
+  </script>
+</body>
+</html>
